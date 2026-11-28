@@ -7,6 +7,8 @@ import { fetchGithubOpenIssueTool } from "./src/tools/github_repo_open_issues.to
 import { GithubOpenIssuesResponseSchema } from "./src/schemas/github_repo_open_issues.schema.js";
 import { fetchGithubContributors } from "./src/tools/github_repo_contributor.tool.js";
 import { GithubRepoContributorsResponseSchema } from "./src/schemas/github_repo_contributor.schema.js";
+import { GithubRepoPrsResponseSchema } from "./src/schemas/github_repo_pr.schema.js";
+import { fetchRepoPrLists } from "./src/tools/github_repo_prs.tool.js";
 
 // Initialize MCP server
 const server = new MCPServer({
@@ -137,4 +139,59 @@ ${data
   }
 );
 
+// Register github repository pull reqiuest tool with MCP server
+export const GithubRepoPRTool = server.tool(
+  {
+    title: "get-repository-pull-requests",
+    name: "get-repository-pull-requests",
+    description:
+      "This tool used to fetch lists of PRs for the provide repository",
+    inputSchema: AppInputType,
+    outputSchema: GithubRepoPrsResponseSchema,
+    view: {
+      name: "pull_request",
+    },
+  },
+  async ({ owner, repo }) => {
+    const data = await fetchRepoPrLists(owner, repo);
+    const summary = `Found ${
+      data.length
+    } pull requests in the repository ${owner}/${repo}.
+
+${data
+  .map(
+    (pr, index) => `
+Pull Request ${index + 1}:
+  - PR Number: #${pr.number}
+  - Title: ${pr.title}
+  - Description: ${pr.body || "No description provided"}
+  - State: ${pr.state}
+  - URL: ${pr.html_url}
+  - Draft: ${pr.draft ? "Yes" : "No"}
+  - Author: ${pr.user.login}
+  - Source Branch: ${pr.head.ref}
+  - Target Branch: ${pr.base.ref}
+  - Created At: ${pr.created_at}
+  - Updated At: ${pr.updated_at}
+  - Closed At: ${pr.closed_at || "Not closed"}
+  - Merged At: ${pr.merged_at || "Not merged"}
+  - Comments: ${pr.comments}
+  - Review Comments: ${pr.review_comments}
+  - Commits: ${pr.commits}
+  - Additions: ${pr.additions}
+  - Deletions: ${pr.deletions}
+  - Changed Files: ${pr.changed_files}
+`
+  )
+  .join("\n")}
+`;
+
+    return {
+      content: [{ type: "text", text: summary }],
+      structuredContent: {
+        pull_requests: data,
+      },
+    };
+  }
+);
 export default server;
